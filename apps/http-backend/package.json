@@ -1,0 +1,22 @@
+{
+        "name": "http-backend",
+        "version": "1.0.0",
+        "description": "",
+        "main": "index.js",
+        "scripts": {
+                "build": "tsc",
+                "dev": "npm run build && node dist/index.js",
+                "test": "echo \"Error: no test specified\" && exit 1"
+        },
+        "keywords": [],
+        "author": "",
+        "license": "ISC",
+        "type": "commonjs",
+        "devDependencies": {
+                "@repo/typescript-config": "workspace:*"
+        },
+        "dependencies": {
+                "@types/express": "^5.0.3",
+                "express": "^5.1.0"
+        }
+}
