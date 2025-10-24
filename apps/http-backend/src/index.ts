@@ -1,13 +1,19 @@
-import express, { Router } from "express"
-import v1Router from "./routes"
+process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
 
+import express from "express"
+import dotenv from "dotenv";
+import v1Router from "./routes"
+import cors from "cors";
+
+
+dotenv.config();
 const app = express()
+app.use(cors());
 app.use(express.json())
 
-const router: Router = Router()
+const router = express.Router();
 
 app.use('/api/v1', v1Router)
 
-app.listen(process.env.PORT || 8000, () => {
-        console.log(`Running on port ${process.env.PORT || 8000}`)
-})
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
