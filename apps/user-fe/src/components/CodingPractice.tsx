@@ -8,100 +8,101 @@ interface CodingPracticeProps {
   onBack: () => void;
 }
 
-const SAMPLE_PROBLEM = {
-  title: 'Remove Duplicates from Array',
-  difficulty: 'Easy',
-  description: 'Write a function that takes an array as input and returns a new array with all duplicate elements removed. The order of elements should be preserved.',
-  examples: [
-    {
-      input: '[1, 2, 2, 3, 4, 4, 5]',
-      output: '[1, 2, 3, 4, 5]',
-    },
-    {
-      input: '["a", "b", "a", "c"]',
-      output: '["a", "b", "c"]',
-    },
-  ],
-  hints: [
-    'Consider using a Set to track unique elements',
-    'You can also use the filter() method with indexOf()',
-    'The spread operator [...new Set(array)] is a concise solution',
-  ],
-  starterCode: {
-    javascript: `function removeDuplicates(arr) {
-  // Your code here
 
-}
+// const SAMPLE_PROBLEM = {
+//   title: 'Remove Duplicates from Array',
+//   difficulty: 'Easy',
+//   description: 'Write a function that takes an array as input and returns a new array with all duplicate elements removed. The order of elements should be preserved.',
+//   examples: [
+//     {
+//       input: '[1, 2, 2, 3, 4, 4, 5]',
+//       output: '[1, 2, 3, 4, 5]',
+//     },
+//     {
+//       input: '["a", "b", "a", "c"]',
+//       output: '["a", "b", "c"]',
+//     },
+//   ],
+//   hints: [
+//     'Consider using a Set to track unique elements',
+//     'You can also use the filter() method with indexOf()',
+//     'The spread operator [...new Set(array)] is a concise solution',
+//   ],
+//   starterCode: {
+//     javascript: `function removeDuplicates(arr) {
+//   // Your code here
 
-// Test cases
-console.log(removeDuplicates([1, 2, 2, 3, 4, 4, 5]));
-console.log(removeDuplicates(["a", "b", "a", "c"]));`,
-    python: `def remove_duplicates(arr):
-    # Your code here
-    pass
+// }
 
-# Test cases
-print(remove_duplicates([1, 2, 2, 3, 4, 4, 5]))
-print(remove_duplicates(["a", "b", "a", "c"]))`,
-    java: `import java.util.*;
+// // Test cases
+// console.log(removeDuplicates([1, 2, 2, 3, 4, 4, 5]));
+// console.log(removeDuplicates(["a", "b", "a", "c"]));`,
+//     python: `def remove_duplicates(arr):
+//     # Your code here
+//     pass
 
-public class Solution {
-    public static List<Integer> removeDuplicates(int[] arr) {
-        // Your code here
-        return new ArrayList<>();
-    }
+// # Test cases
+// print(remove_duplicates([1, 2, 2, 3, 4, 4, 5]))
+// print(remove_duplicates(["a", "b", "a", "c"]))`,
+//     java: `import java.util.*;
 
-    public static void main(String[] args) {
-        int[] test1 = {1, 2, 2, 3, 4, 4, 5};
-        System.out.println(removeDuplicates(test1));
-    }
-}`,
-    cpp: `#include <iostream>
-#include <vector>
-using namespace std;
+// public class Solution {
+//     public static List<Integer> removeDuplicates(int[] arr) {
+//         // Your code here
+//         return new ArrayList<>();
+//     }
 
-vector<int> removeDuplicates(vector<int> arr) {
-    // Your code here
-    return {};
-}
+//     public static void main(String[] args) {
+//         int[] test1 = {1, 2, 2, 3, 4, 4, 5};
+//         System.out.println(removeDuplicates(test1));
+//     }
+// }`,
+//     cpp: `#include <iostream>
+// #include <vector>
+// using namespace std;
 
-int main() {
-    vector<int> test1 = {1, 2, 2, 3, 4, 4, 5};
-    vector<int> result = removeDuplicates(test1);
+// vector<int> removeDuplicates(vector<int> arr) {
+//     // Your code here
+//     return {};
+// }
 
-    for(int num : result) {
-        cout << num << " ";
-    }
-    return 0;
-}`,
-    typescript: `function removeDuplicates(arr: any[]): any[] {
-  // Your code here
-  return [];
-}
+// int main() {
+//     vector<int> test1 = {1, 2, 2, 3, 4, 4, 5};
+//     vector<int> result = removeDuplicates(test1);
 
-// Test cases
-console.log(removeDuplicates([1, 2, 2, 3, 4, 4, 5]));
-console.log(removeDuplicates(["a", "b", "a", "c"]));`,
-    go: `package main
+//     for(int num : result) {
+//         cout << num << " ";
+//     }
+//     return 0;
+// }`,
+//     typescript: `function removeDuplicates(arr: any[]): any[] {
+//   // Your code here
+//   return [];
+// }
 
-import "fmt"
+// // Test cases
+// console.log(removeDuplicates([1, 2, 2, 3, 4, 4, 5]));
+// console.log(removeDuplicates(["a", "b", "a", "c"]));`,
+//     go: `package main
 
-func removeDuplicates(arr []int) []int {
-    // Your code here
-    return []int{}
-}
+// import "fmt"
 
-func main() {
-    test1 := []int{1, 2, 2, 3, 4, 4, 5}
-    fmt.Println(removeDuplicates(test1))
-}`,
-  },
-  testCases: [
-    { input: '[1, 2, 2, 3]', expected: '[1, 2, 3]' },
-    { input: '[5, 5, 5, 5]', expected: '[5]' },
-    { input: '[1, 2, 3, 4]', expected: '[1, 2, 3, 4]' },
-  ],
-};
+// func removeDuplicates(arr []int) []int {
+//     // Your code here
+//     return []int{}
+// }
+
+// func main() {
+//     test1 := []int{1, 2, 2, 3, 4, 4, 5}
+//     fmt.Println(removeDuplicates(test1))
+// }`,
+//   },
+//   testCases: [
+//     { input: '[1, 2, 2, 3]', expected: '[1, 2, 3]' },
+//     { input: '[5, 5, 5, 5]', expected: '[5]' },
+//     { input: '[1, 2, 3, 4]', expected: '[1, 2, 3, 4]' },
+//   ],
+// };
 
 export default function CodingPractice({ userInput, language, onBack }: CodingPracticeProps) {
   const [code, setCode] = useState('');

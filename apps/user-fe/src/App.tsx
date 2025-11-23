@@ -9,12 +9,15 @@ function App() {
   const [page, setPage] = useState<'landing' | 'mcq' | 'coding' | 'profile'>('landing');
   const [userInput, setUserInput] = useState('');
   const [selectedLanguage, setSelectedLanguage] = useState('javascript');
+  const [difficulty, setDifficulty] = useState('easy');
+
   const [darkMode, setDarkMode] = useState(false);
 
-  const handleStartPractice = (input: string, mode: 'mcq' | 'coding', language: string) => {
+  const handleStartPractice = (input: string, mode: 'mcq' | 'coding', language: string, difficulty : string) => {
     setUserInput(input);
     setSelectedLanguage(language);
     setPage(mode);
+    setDifficulty(difficulty);
   };
 
   return (
@@ -49,7 +52,7 @@ function App() {
 
         <main>
           {page === 'landing' && <LandingPage onStartPractice={handleStartPractice} />}
-          {page === 'mcq' && <MCQPractice userInput={userInput} language={selectedLanguage} onBack={() => setPage('landing')} />}
+          {page === 'mcq' && <MCQPractice userInput={userInput} language={selectedLanguage} difficulty={difficulty}  onBack={() => setPage('landing')} />}
           {page === 'coding' && <CodingPractice userInput={userInput} language={selectedLanguage} onBack={() => setPage('landing')} />}
           {page === 'profile' && <ProfilePage onBack={() => setPage('landing')} />}
         </main>

@@ -3,13 +3,14 @@ dotenv.config({ path: ".env" });
 
 
 import axios from "axios";
-import masterPrompt, { mcqPrompt } from "../prompts/master-prompt";
+import masterPrompt from "../prompts/master-prompt";
 import { cleanJsonString } from "../utils/helper";
+import type { Mode } from "../types";
 
 const MISTRAL_API_KEY = process.env.MISTRAL_API_KEY;
 const MODEL = "codestral-latest"; // latest model name
 
-export async function getQuizFromAI(topic: string, difficulty: string) {
+export async function getQuizFromAI(topic: string, difficulty: string, mode : string, language: string) {
 //     const prompt = `Create 5 ${difficulty} level quiz questions for topic requested by user. 
 //   Each question should have 4 options and one correct answer. 
 //   Format output as pure JSON only (no extra text, explanations, or markdown).`;
@@ -18,7 +19,7 @@ export async function getQuizFromAI(topic: string, difficulty: string) {
         "https://codestral.mistral.ai/v1/chat/completions",
         {
             model: MODEL,
-            messages: [{ role: "system", content: masterPrompt(mcqPrompt) },
+            messages: [{ role: "system", content: masterPrompt(mode, difficulty, language) },
                 { role: "user", content: topic}
             ],
         },
@@ -33,8 +34,7 @@ export async function getQuizFromAI(topic: string, difficulty: string) {
     try {
         console.log(response.data);
         const res = response.data.choices[0].message.content;
-        // console.log(cleanJsonString(res));
-        
+        // console.log(res);
         return cleanJsonString(res);
     } catch (e) {
         console.error("❌ Error parsing JSON:", e);
