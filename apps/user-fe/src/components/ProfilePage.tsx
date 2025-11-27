@@ -1,4 +1,5 @@
 import { ArrowLeft, TrendingUp, Target, Award, Calendar, Flame, Code2, CheckCircle2 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 
 interface ProfilePageProps {
   onBack: () => void;
@@ -37,6 +38,35 @@ const RECOMMENDATIONS = [
 ];
 
 export default function ProfilePage({ onBack }: ProfilePageProps) {
+  const { user, userProfile } = useAuth();
+
+  // Get user display name - prefer userProfile, then user metadata, then email
+  const displayName =
+    userProfile?.full_name ||
+    user?.user_metadata?.full_name ||
+    user?.user_metadata?.name ||
+    user?.email?.split('@')[0] ||
+    'User';
+
+  // Get user email
+  const userEmail = user?.email || userProfile?.email || '';
+
+  // Get avatar URL - prefer userProfile, then user metadata
+  const avatarUrl = userProfile?.avatar_url || user?.user_metadata?.avatar_url;
+
+  // Generate initials from name or email
+  const getInitials = (name: string): string => {
+    const parts = name.trim().split(/\s+/);
+    if (parts.length >= 2) {
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+    return name.substring(0, 2).toUpperCase();
+  };
+
+  const initials = displayName.includes('@')
+    ? displayName.substring(0, 2).toUpperCase()
+    : getInitials(displayName);
+
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-gradient-to-br from-slate-50 to-slate-100 dark:from-gray-900 dark:to-gray-800">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -50,12 +80,25 @@ export default function ProfilePage({ onBack }: ProfilePageProps) {
 
         <div className="mb-8">
           <div className="flex items-center gap-4 mb-2">
-            <div className="w-20 h-20 bg-gradient-to-br from-blue-600 to-purple-600 rounded-full flex items-center justify-center text-white text-2xl font-bold">
-              JD
-            </div>
+            {avatarUrl ? (
+              <img
+                src={avatarUrl}
+                alt={displayName}
+                className="w-20 h-20 rounded-full object-cover border-2 border-blue-600 dark:border-blue-400"
+              />
+            ) : (
+              <div className="w-20 h-20 bg-gradient-to-br from-blue-600 to-purple-600 rounded-full flex items-center justify-center text-white text-2xl font-bold">
+                {initials}
+              </div>
+            )}
             <div>
-              <h1 className="text-3xl font-bold text-gray-900 dark:text-white">John Doe</h1>
-              <p className="text-gray-600 dark:text-gray-400">Rank #{STATS.rank.toLocaleString()}</p>
+              <h1 className="text-3xl font-bold text-gray-900 dark:text-white">{displayName}</h1>
+              {userEmail && (
+                <p className="text-gray-600 dark:text-gray-400">{userEmail}</p>
+              )}
+              <p className="text-gray-500 dark:text-gray-500 text-sm mt-1">
+                Rank #{STATS.rank.toLocaleString()}
+              </p>
             </div>
           </div>
         </div>

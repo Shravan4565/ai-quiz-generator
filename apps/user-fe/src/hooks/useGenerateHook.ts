@@ -11,7 +11,7 @@ export const useCodingpratice({ userInput, difficulty, language }) {
                 const result = await apiCall("generateQuiz", {
                     topic: userInput,
                     difficulty: difficulty || "medium",
-                    mode: "Coding",
+                    mode: "coding",
                     language: language,
                 });
 
