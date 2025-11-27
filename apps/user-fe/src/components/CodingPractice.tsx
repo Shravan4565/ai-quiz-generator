@@ -1,6 +1,15 @@
 import { useState, useEffect, useCallback } from 'react';
-import { ArrowLeft, Play, Send, Lightbulb, CheckCircle, XCircle, Terminal } from 'lucide-react';
+import {
+  ArrowLeft,
+  Play,
+  Send,
+  Lightbulb,
+  CheckCircle,
+  XCircle,
+  Terminal,
+} from 'lucide-react';
 import CodeEditor from './CodeEditor';
+import { apiCall } from '../utils/apiCall';
 
 interface CodingPracticeProps {
   userInput: string;
@@ -8,185 +17,222 @@ interface CodingPracticeProps {
   onBack: () => void;
 }
 
+// ---------- Types synced with backend quiz response ----------
 
-// const SAMPLE_PROBLEM = {
-//   title: 'Remove Duplicates from Array',
-//   difficulty: 'Easy',
-//   description: 'Write a function that takes an array as input and returns a new array with all duplicate elements removed. The order of elements should be preserved.',
-//   examples: [
-//     {
-//       input: '[1, 2, 2, 3, 4, 4, 5]',
-//       output: '[1, 2, 3, 4, 5]',
-//     },
-//     {
-//       input: '["a", "b", "a", "c"]',
-//       output: '["a", "b", "c"]',
-//     },
-//   ],
-//   hints: [
-//     'Consider using a Set to track unique elements',
-//     'You can also use the filter() method with indexOf()',
-//     'The spread operator [...new Set(array)] is a concise solution',
-//   ],
-//   starterCode: {
-//     javascript: `function removeDuplicates(arr) {
-//   // Your code here
+interface Example {
+  input: string;
+  output: string;
+  explanation?: string;
+}
 
-// }
+interface TestCase {
+  input: any;
+  expected: any;
+}
 
-// // Test cases
-// console.log(removeDuplicates([1, 2, 2, 3, 4, 4, 5]));
-// console.log(removeDuplicates(["a", "b", "a", "c"]));`,
-//     python: `def remove_duplicates(arr):
-//     # Your code here
-//     pass
+interface CodingProblem {
+  title: string;
+  difficulty: string;
+  description: string;
+  examples: Example[];
+  constraints: string[];
+  hints: string[];
+  starterCode: string;
+  testCases: TestCase[];
+}
 
-// # Test cases
-// print(remove_duplicates([1, 2, 2, 3, 4, 4, 5]))
-// print(remove_duplicates(["a", "b", "a", "c"]))`,
-//     java: `import java.util.*;
+interface GenerateQuizResponse {
+  success: boolean;
+  quiz: CodingProblem;
+}
 
-// public class Solution {
-//     public static List<Integer> removeDuplicates(int[] arr) {
-//         // Your code here
-//         return new ArrayList<>();
-//     }
+// ---------- Types for executeCode response ----------
 
-//     public static void main(String[] args) {
-//         int[] test1 = {1, 2, 2, 3, 4, 4, 5};
-//         System.out.println(removeDuplicates(test1));
-//     }
-// }`,
-//     cpp: `#include <iostream>
-// #include <vector>
-// using namespace std;
+interface ExecutionTestResult {
+  name: string;
+  passed: boolean;
+  input: string;
+  expected: string;
+  actual: string;
+  message: string;
+}
 
-// vector<int> removeDuplicates(vector<int> arr) {
-//     // Your code here
-//     return {};
-// }
+interface ExecutionResult {
+  status: 'success' | 'error';
+  mode: 'run' | 'submit';
+  console: string[];
+  errorMessage: string | null;
+  tests: ExecutionTestResult[];
+}
 
-// int main() {
-//     vector<int> test1 = {1, 2, 2, 3, 4, 4, 5};
-//     vector<int> result = removeDuplicates(test1);
+interface ExecuteCodeApiResponse {
+  success: boolean;
+  result: ExecutionResult;
+}
 
-//     for(int num : result) {
-//         cout << num << " ";
-//     }
-//     return 0;
-// }`,
-//     typescript: `function removeDuplicates(arr: any[]): any[] {
-//   // Your code here
-//   return [];
-// }
-
-// // Test cases
-// console.log(removeDuplicates([1, 2, 2, 3, 4, 4, 5]));
-// console.log(removeDuplicates(["a", "b", "a", "c"]));`,
-//     go: `package main
-
-// import "fmt"
-
-// func removeDuplicates(arr []int) []int {
-//     // Your code here
-//     return []int{}
-// }
-
-// func main() {
-//     test1 := []int{1, 2, 2, 3, 4, 4, 5}
-//     fmt.Println(removeDuplicates(test1))
-// }`,
-//   },
-//   testCases: [
-//     { input: '[1, 2, 2, 3]', expected: '[1, 2, 3]' },
-//     { input: '[5, 5, 5, 5]', expected: '[5]' },
-//     { input: '[1, 2, 3, 4]', expected: '[1, 2, 3, 4]' },
-//   ],
-// };
-
-export default function CodingPractice({ userInput, language, onBack }: CodingPracticeProps) {
+export default function CodingPractice({
+  userInput,
+  language,
+  onBack,
+}: CodingPracticeProps) {
+  const [problem, setProblem] = useState<CodingProblem | null>(null);
   const [code, setCode] = useState('');
   const [output, setOutput] = useState<string[]>([]);
   const [showHints, setShowHints] = useState(false);
   const [visibleHints, setVisibleHints] = useState(0);
-  const [testResults, setTestResults] = useState<{ passed: boolean; message: string }[]>([]);
+  const [testResults, setTestResults] = useState<
+    { passed: boolean; message: string }[]
+  >([]);
   const [isRunning, setIsRunning] = useState(false);
+  const [loadingProblem, setLoadingProblem] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
+  // 🔹 Fetch coding problem from backend
   useEffect(() => {
-    const savedCode = localStorage.getItem(`code_${SAMPLE_PROBLEM.title}_${language}`);
-    if (savedCode) {
-      setCode(savedCode);
-    } else {
-      setCode(SAMPLE_PROBLEM.starterCode[language as keyof typeof SAMPLE_PROBLEM.starterCode] || '');
+    const fetchProblem = async () => {
+      if (!userInput.trim()) return;
+
+      setLoadingProblem(true);
+      setError(null);
+      setProblem(null);
+      setOutput([]);
+      setTestResults([]);
+      setShowHints(false);
+      setVisibleHints(0);
+
+      const res = await apiCall<GenerateQuizResponse>('generateQuiz', {
+        topic: userInput,
+        difficulty: 'medium',
+        mode: 'Coding', // matches backend
+        language,
+      });
+
+      if (!res.success || !res.data?.success) {
+        setError('Failed to generate coding problem. Please try again.');
+        setLoadingProblem(false);
+        return;
+      }
+
+      const p = res.data.quiz;
+      setProblem(p);
+
+      const storageKey = `code_${p.title}_${language}`;
+      const savedCode = localStorage.getItem(storageKey);
+      if (savedCode) {
+        setCode(savedCode);
+      } else {
+        setCode(p.starterCode || '');
+      }
+
+      setLoadingProblem(false);
+    };
+
+    fetchProblem();
+  }, [userInput, language]);
+
+  // 🔹 Persist code to localStorage
+  useEffect(() => {
+    if (!problem) return;
+    const storageKey = `code_${problem.title}_${language}`;
+    localStorage.setItem(storageKey, code);
+  }, [code, language, problem]);
+
+  // 🔹 Common executor that calls /execute
+  const execute = async (mode: 'run' | 'submit') => {
+    if (!problem) return;
+
+    setIsRunning(true);
+    setOutput([mode === 'run' ? 'Running code...' : 'Running test cases...']);
+    if (mode === 'submit') {
+      setTestResults([]);
     }
-  }, [language]);
 
-  useEffect(() => {
-    localStorage.setItem(`code_${SAMPLE_PROBLEM.title}_${language}`, code);
-  }, [code, language]);
+    const res = await apiCall<ExecuteCodeApiResponse>('executeCode', {
+      mode,
+      language,
+      code,
+      problem,
+    });
 
-  const handleRun = () => {
-    setIsRunning(true);
-    setOutput(['Running code...']);
-
-    setTimeout(() => {
-      setOutput([
-        'Output:',
-        '> [1, 2, 3, 4, 5]',
-        '> ["a", "b", "c"]',
-        '',
-        'Execution completed successfully!'
-      ]);
+    if (!res.success || !res.data?.success) {
+      setOutput(['Error: Failed to execute code. Please try again.']);
       setIsRunning(false);
-    }, 1000);
-  };
+      return;
+    }
 
-  const handleSubmit = () => {
-    setIsRunning(true);
-    setOutput(['Running test cases...']);
+    const result = res.data.result;
+    const lines: string[] = [];
 
-    setTimeout(() => {
-      const results = SAMPLE_PROBLEM.testCases.map((test, idx) => ({
-        passed: Math.random() > 0.3,
-        message: `Test ${idx + 1}: ${test.input} → ${test.expected}`,
+    if (result.console && result.console.length > 0) {
+      lines.push(...result.console);
+    }
+
+    if (result.status === 'error' && result.errorMessage) {
+      lines.push('');
+      lines.push('Error:');
+      lines.push(result.errorMessage);
+    }
+
+    setOutput(lines.length > 0 ? lines : ['(no output)']);
+
+    if (mode === 'submit' && result.tests) {
+      const mapped = result.tests.map((t) => ({
+        passed: t.passed,
+        message: `${t.name}: input=${t.input}, expected=${t.expected}, actual=${t.actual} — ${t.message}`,
       }));
+      setTestResults(mapped);
+    }
 
-      setTestResults(results);
-      const passedCount = results.filter(r => r.passed).length;
-      setOutput([
-        `Test Results: ${passedCount}/${results.length} passed`,
-        '',
-        ...results.map(r => `${r.passed ? '✓' : '✗'} ${r.message}`),
-        '',
-        passedCount === results.length ? 'All tests passed! Great job!' : 'Some tests failed. Keep trying!'
-      ]);
-      setIsRunning(false);
-    }, 1500);
+    setIsRunning(false);
   };
+
+  const handleRun = () => execute('run');
+  const handleSubmit = () => execute('submit');
 
   const showNextHint = () => {
-    if (visibleHints < SAMPLE_PROBLEM.hints.length) {
-      setVisibleHints(visibleHints + 1);
+    if (!problem) return;
+    if (visibleHints < problem.hints.length) {
+      setVisibleHints((prev) => prev + 1);
     }
   };
 
-  const handleKeyDown = useCallback((e: KeyboardEvent) => {
-    if (e.ctrlKey && e.key === 'Enter') {
-      if (e.shiftKey) {
-        handleSubmit();
-      } else {
-        handleRun();
+  // Keyboard shortcuts
+  const handleKeyDown = useCallback(
+    (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.key === 'Enter') {
+        e.preventDefault();
+        if (e.shiftKey) {
+          handleSubmit();
+        } else {
+          handleRun();
+        }
       }
-    }
-  }, []);
+    },
+    [handleRun, handleSubmit]
+  );
 
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleKeyDown]);
 
+  const difficultyBadgeClass = (() => {
+    const level = problem?.difficulty?.toLowerCase();
+    if (level === 'easy') {
+      return 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400';
+    }
+    if (level === 'medium') {
+      return 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400';
+    }
+    if (level === 'hard') {
+      return 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400';
+    }
+    return 'bg-gray-100 text-gray-700 dark:bg-gray-900/30 dark:text-gray-300';
+  })();
+
   return (
     <div className="h-[calc(100vh-4rem)] flex flex-col bg-gray-50 dark:bg-gray-900">
+      {/* Top bar */}
       <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 py-3">
         <div className="max-w-[1800px] mx-auto flex items-center justify-between">
           <button
@@ -199,7 +245,7 @@ export default function CodingPractice({ userInput, language, onBack }: CodingPr
           <div className="flex items-center gap-3">
             <button
               onClick={handleRun}
-              disabled={isRunning}
+              disabled={isRunning || !problem}
               className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               title="Run Code (Ctrl+Enter)"
             >
@@ -208,7 +254,7 @@ export default function CodingPractice({ userInput, language, onBack }: CodingPr
             </button>
             <button
               onClick={handleSubmit}
-              disabled={isRunning}
+              disabled={isRunning || !problem}
               className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               title="Submit (Ctrl+Shift+Enter)"
             >
@@ -219,126 +265,189 @@ export default function CodingPractice({ userInput, language, onBack }: CodingPr
         </div>
       </div>
 
+      {/* Main layout */}
       <div className="flex-1 flex overflow-hidden">
+        {/* LEFT: Problem */}
         <div className="w-1/2 border-r border-gray-200 dark:border-gray-700 overflow-y-auto bg-white dark:bg-gray-800">
           <div className="p-6">
-            <div className="mb-4">
-              <div className="flex items-center gap-3 mb-2">
-                <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-                  {SAMPLE_PROBLEM.title}
-                </h1>
-                <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                  SAMPLE_PROBLEM.difficulty === 'Easy' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' :
-                  SAMPLE_PROBLEM.difficulty === 'Medium' ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400' :
-                  'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
-                }`}>
-                  {SAMPLE_PROBLEM.difficulty}
-                </span>
-              </div>
-              <p className="text-sm text-gray-600 dark:text-gray-400">
-                Topic: {userInput} | Language: {language.charAt(0).toUpperCase() + language.slice(1)}
-              </p>
-            </div>
+            {loadingProblem && (
+              <p className="text-gray-500 dark:text-gray-400">Loading problem...</p>
+            )}
 
-            <div className="prose dark:prose-invert max-w-none mb-6">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Description</h3>
-              <p className="text-gray-700 dark:text-gray-300">{SAMPLE_PROBLEM.description}</p>
-            </div>
+            {error && !loadingProblem && (
+              <p className="text-red-600 dark:text-red-400 mb-4">{error}</p>
+            )}
 
-            <div className="mb-6">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">Examples</h3>
-              {SAMPLE_PROBLEM.examples.map((example, idx) => (
-                <div key={idx} className="bg-gray-50 dark:bg-gray-900 rounded-lg p-4 mb-3 font-mono text-sm">
-                  <div className="mb-2">
-                    <span className="text-gray-600 dark:text-gray-400">Input:</span>{' '}
-                    <span className="text-gray-900 dark:text-white">{example.input}</span>
-                  </div>
-                  <div>
-                    <span className="text-gray-600 dark:text-gray-400">Output:</span>{' '}
-                    <span className="text-gray-900 dark:text-white">{example.output}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="mb-6">
-              <button
-                onClick={() => setShowHints(!showHints)}
-                className="flex items-center gap-2 text-blue-600 dark:text-blue-400 hover:underline mb-3"
-              >
-                <Lightbulb className="w-5 h-5" />
-                {showHints ? 'Hide Hints' : 'Show Hints'}
-              </button>
-
-              {showHints && (
-                <div className="space-y-2">
-                  {SAMPLE_PROBLEM.hints.slice(0, visibleHints).map((hint, idx) => (
-                    <div key={idx} className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-3">
-                      <p className="text-sm text-gray-700 dark:text-gray-300">
-                        <span className="font-semibold">Hint {idx + 1}:</span> {hint}
-                      </p>
-                    </div>
-                  ))}
-                  {visibleHints < SAMPLE_PROBLEM.hints.length && (
-                    <button
-                      onClick={showNextHint}
-                      className="text-sm text-blue-600 dark:text-blue-400 hover:underline"
+            {problem && !loadingProblem && (
+              <>
+                <div className="mb-4">
+                  <div className="flex items-center gap-3 mb-2">
+                    <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+                      {problem.title}
+                    </h1>
+                    <span
+                      className={`px-3 py-1 rounded-full text-xs font-semibold ${difficultyBadgeClass}`}
                     >
-                      Show next hint ({visibleHints}/{SAMPLE_PROBLEM.hints.length})
-                    </button>
+                      {problem.difficulty}
+                    </span>
+                  </div>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">
+                    Topic: {userInput} | Language:{' '}
+                    {language.charAt(0).toUpperCase() + language.slice(1)}
+                  </p>
+                </div>
+
+                <div className="prose dark:prose-invert max-w-none mb-6">
+                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
+                    Description
+                  </h3>
+                  <p className="text-gray-700 dark:text-gray-300">
+                    {problem.description}
+                  </p>
+                </div>
+
+                {problem.examples?.length > 0 && (
+                  <div className="mb-6">
+                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">
+                      Examples
+                    </h3>
+                    {problem.examples.map((example, idx) => (
+                      <div
+                        key={idx}
+                        className="bg-gray-50 dark:bg-gray-900 rounded-lg p-4 mb-3 font-mono text-sm"
+                      >
+                        <div className="mb-2">
+                          <span className="text-gray-600 dark:text-gray-400">
+                            Input:
+                          </span>{' '}
+                          <span className="text-gray-900 dark:text-white">
+                            {example.input}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-gray-600 dark:text-gray-400">
+                            Output:
+                          </span>{' '}
+                          <span className="text-gray-900 dark:text-white">
+                            {example.output}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {problem.constraints?.length > 0 && (
+                  <div className="mb-6">
+                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">
+                      Constraints
+                    </h3>
+                    <ul className="list-disc list-inside text-sm text-gray-700 dark:text-gray-300 space-y-1">
+                      {problem.constraints.map((c, idx) => (
+                        <li key={idx}>{c}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <div className="mb-6">
+                  <button
+                    onClick={() => setShowHints(!showHints)}
+                    className="flex items-center gap-2 text-blue-600 dark:text-blue-400 hover:underline mb-3"
+                  >
+                    <Lightbulb className="w-5 h-5" />
+                    {showHints ? 'Hide Hints' : 'Show Hints'}
+                  </button>
+
+                  {showHints && problem.hints?.length > 0 && (
+                    <div className="space-y-2">
+                      {problem.hints.slice(0, visibleHints).map((hint, idx) => (
+                        <div
+                          key={idx}
+                          className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-3"
+                        >
+                          <p className="text-sm text-gray-700 dark:text-gray-300">
+                            <span className="font-semibold">Hint {idx + 1}:</span>{' '}
+                            {hint}
+                          </p>
+                        </div>
+                      ))}
+                      {visibleHints < problem.hints.length && (
+                        <button
+                          onClick={showNextHint}
+                          className="text-sm text-blue-600 dark:text-blue-400 hover:underline"
+                        >
+                          Show next hint ({visibleHints}/{problem.hints.length})
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
-              )}
-            </div>
 
-            {testResults.length > 0 && (
-              <div className="mt-6">
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">Test Results</h3>
-                <div className="space-y-2">
-                  {testResults.map((result, idx) => (
-                    <div
-                      key={idx}
-                      className={`flex items-center gap-2 p-3 rounded-lg ${
-                        result.passed
-                          ? 'bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800'
-                          : 'bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800'
-                      }`}
-                    >
-                      {result.passed ? (
-                        <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-400" />
-                      ) : (
-                        <XCircle className="w-5 h-5 text-red-600 dark:text-red-400" />
-                      )}
-                      <span className="text-sm text-gray-700 dark:text-gray-300">{result.message}</span>
+                {testResults.length > 0 && (
+                  <div className="mt-6">
+                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">
+                      Test Results
+                    </h3>
+                    <div className="space-y-2">
+                      {testResults.map((result, idx) => (
+                        <div
+                          key={idx}
+                          className={`flex items-center gap-2 p-3 rounded-lg ${
+                            result.passed
+                              ? 'bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800'
+                              : 'bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800'
+                          }`}
+                        >
+                          {result.passed ? (
+                            <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-400" />
+                          ) : (
+                            <XCircle className="w-5 h-5 text-red-600 dark:text-red-400" />
+                          )}
+                          <span className="text-sm text-gray-700 dark:text-gray-300">
+                            {result.message}
+                          </span>
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              </div>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>
 
+        {/* RIGHT: Editor + console */}
         <div className="w-1/2 flex flex-col bg-gray-900">
           <div className="flex-1 overflow-hidden">
-            <CodeEditor
-              value={code}
-              onChange={setCode}
-              language={language}
-            />
+            <CodeEditor value={code} onChange={setCode} language={language} />
           </div>
 
           <div className="h-48 border-t border-gray-700 bg-gray-950 overflow-y-auto">
             <div className="p-4">
               <div className="flex items-center gap-2 mb-2">
                 <Terminal className="w-4 h-4 text-green-400" />
-                <span className="text-sm font-semibold text-gray-300">Console Output</span>
+                <span className="text-sm font-semibold text-gray-300">
+                  Console Output
+                </span>
               </div>
               <div className="font-mono text-sm text-gray-300 space-y-1">
                 {output.length === 0 ? (
-                  <p className="text-gray-500">Run your code to see output here...</p>
+                  <p className="text-gray-500">
+                    Run your code to see output here...
+                  </p>
                 ) : (
                   output.map((line, idx) => (
-                    <div key={idx} className={line.startsWith('✓') ? 'text-green-400' : line.startsWith('✗') ? 'text-red-400' : ''}>
+                    <div
+                      key={idx}
+                      className={
+                        line.startsWith('✓')
+                          ? 'text-green-400'
+                          : line.startsWith('✗')
+                          ? 'text-red-400'
+                          : ''
+                      }
+                    >
                       {line}
                     </div>
                   ))

@@ -1,7 +1,5 @@
 import { API_ENDPOINTS } from "../apiConfig";
 
-// type Method = "GET" | "POST" | "PUT" | "DELETE";
-
 interface ApiConfig {
   endPoint: string;
   method: string;
@@ -14,26 +12,33 @@ interface ApiResponse<T> {
 }
 
 export const apiCall = async <T>(
-  key: keyof typeof API_ENDPOINTS, // key from API_ENDPOINTS
-  body?: Record<string, any>,      // optional body or params
-  customHeaders: HeadersInit = {}  // optional extra headers
+  key: keyof typeof API_ENDPOINTS,
+  body?: any,
+  queryParams?: Record<string, string | number | boolean>
 ): Promise<ApiResponse<T>> => {
-  const { endPoint, method }: ApiConfig = API_ENDPOINTS[key];
-
   try {
-    let finalUrl = endPoint;
-    const headers: HeadersInit = {
-      "Content-Type": "application/json",
-      ...customHeaders,
-    };
+    const config: ApiConfig = API_ENDPOINTS[key];
 
-    // For GET → convert body object into query params
-    if (method === "GET" && body) {
-      const params = new URLSearchParams(body).toString();
-      finalUrl += `?${params}`;
+    if (!config) {
+      throw new Error(`API config for key "${String(key)}" not found`);
     }
 
-    // For POST → send body as JSON
+    const { endPoint, method } = config;
+
+    let finalUrl = endPoint;
+
+    if (queryParams && Object.keys(queryParams).length > 0) {
+      const searchParams = new URLSearchParams();
+      Object.entries(queryParams).forEach(([k, v]) => {
+        searchParams.append(k, String(v));
+      });
+      finalUrl += `?${searchParams.toString()}`;
+    }
+
+    const headers: HeadersInit = {
+      "Content-Type": "application/json",
+    };
+
     const options: RequestInit = {
       method,
       headers,
@@ -43,9 +48,12 @@ export const apiCall = async <T>(
     const response = await fetch(finalUrl, options);
     const data = await response.json();
 
-    return { success: response.ok, data };
+    return {
+      success: response.ok,
+      data,
+    };
   } catch (err: any) {
-    console.error(`Error calling API: ${key}`, err);
-    return { success: false, error: err.message };
+    console.error(`Error calling API: ${String(key)}`, err);
+    return { success: false, error: err.message || "Unknown error" };
   }
 };

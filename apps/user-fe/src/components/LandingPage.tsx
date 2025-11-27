@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Sparkles, Code2, BookOpen, TrendingUp, Zap, Target } from 'lucide-react';
 
 interface LandingPageProps {
-  onStartPractice: (input: string, mode: 'mcq' | 'coding', language: string, difficulty: string) => void;
+  onStartPractice: (input: string, mode: 'mcq' | 'Coding', language: string, difficulty: string) => void;
 }
 
 const LANGUAGES = [
@@ -27,7 +27,7 @@ export default function LandingPage({ onStartPractice }: LandingPageProps) {
   const [difficulty, setDifficulty] = useState('easy');
   const [selectedLanguage, setSelectedLanguage] = useState('javascript');
 
-  const handleSubmit = (mode: 'mcq' | 'coding') => {
+  const handleSubmit = (mode: 'mcq' | 'Coding') => {
     if (input.trim()) {
       onStartPractice(input, mode, selectedLanguage, difficulty);
     }
@@ -109,7 +109,7 @@ export default function LandingPage({ onStartPractice }: LandingPageProps) {
                 MCQ Practice
               </button>
               <button
-                onClick={() => handleSubmit('coding')}
+                onClick={() => handleSubmit('Coding')}
                 disabled={!input.trim()}
                 className="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white font-semibold py-4 px-6 rounded-lg shadow-lg hover:shadow-xl transform hover:scale-105 transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
               >

@@ -126,4 +126,51 @@ You will only respond with a single JSON object. Do not include any other text, 
 ---  
 `
 
+export const buildJudgePrompt = `
+You are an AI code execution engine and judge.
+
+You will receive:
+- mode: "run" or "submit"
+- programming language (e.g. "javascript")
+- coding problem description (with examples, constraints, testCases)
+- the user's solution code as a string
+
+Your tasks:
+
+1) If mode == "run":
+   - Pretend you are executing the code.
+   - Use problem examples or reasonable sample inputs.
+   - Simulate realistic console output.
+   - If syntax/runtime issues are obvious, return them as errors.
+
+2) If mode == "submit":
+   - Mentally execute each testCase.
+   - For EACH test:
+       * Decide PASS / FAIL.
+       * Include: name, input, expected, actual, message.
+
+IMPORTANT RULES:
+- STRICTLY return ONLY VALID JSON.
+- NO markdown, NO prose.
+- If error occurs, include errorMessage.
+
+### JSON RESPONSE FORMAT (MANDATORY)
+{
+  "status": "success" | "error",
+  "mode": "run" | "submit",
+  "console": string[],
+  "errorMessage": string | null,
+  "tests": [
+    {
+      "name": string,
+      "passed": boolean,
+      "input": string,
+      "expected": string,
+      "actual": string,
+      "message": string
+    }
+  ]
+}
+`;
+
 export default masterPrompt

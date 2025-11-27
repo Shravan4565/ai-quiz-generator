@@ -14,7 +14,12 @@ interface Question {
   question: string;
   options: string[];
   correctAnswer: number;
-  explanation: string;
+  explanation?: string;
+}
+
+interface GenerateQuizResponse {
+  success: boolean;
+  quiz: Question[];
 }
 
 export default function MCQPractice({ userInput, language, difficulty, onBack }: MCQPracticeProps) {

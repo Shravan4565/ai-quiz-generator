@@ -16,7 +16,7 @@ function App() {
   const handleStartPractice = (input: string, mode: 'mcq' | 'coding', language: string, difficulty : string) => {
     setUserInput(input);
     setSelectedLanguage(language);
-    setPage(mode);
+    setPage(mode === 'mcq' ? 'mcq' : 'coding');
     setDifficulty(difficulty);
   };
 

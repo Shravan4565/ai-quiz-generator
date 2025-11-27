@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { getQuizFromAI } from "../services/mistralService";
+import { getQuizFromAI, runCodeWithAI } from "../services/mistralService";
 
 export const generateQuiz = async (req: Request, res: Response) => {
   try {
@@ -20,5 +20,30 @@ export const submitQuiz = async (req: Request, res: Response) => {
     res.json({ success: true, score });
   } catch (error) {
     res.status(500).json({ success: false, message: "Error submitting quiz" });
+  }
+};
+
+export const executeCode = async (req: Request, res: Response) => {
+  try {
+    const { mode, language, code, problem } = req.body;
+
+    if (!mode || !language || !code || !problem) {
+      return res.status(400).json({
+        success: false,
+        message: "mode, language, code and problem are required",
+      });
+    }
+
+    const result = await runCodeWithAI({ mode, language, code, problem });
+    res.json({ success: true, result });
+  } catch (error: any) {
+    console.error(
+      "❌ Error in executeCode:",
+      error.response?.data || error.message || error
+    );
+    res.status(500).json({
+      success: false,
+      message: "Error executing code",
+    });
   }
 };
