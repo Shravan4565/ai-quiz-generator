@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   ArrowLeft,
   Play,
@@ -14,10 +14,11 @@ import { apiCall } from '../utils/apiCall';
 interface CodingPracticeProps {
   userInput: string;
   language: string;
+  difficulty: string;
   onBack: () => void;
 }
 
-// ---------- Types synced with backend quiz response ----------
+// ---------- Types synced with quiz response ----------
 
 interface Example {
   input: string;
@@ -46,7 +47,7 @@ interface GenerateQuizResponse {
   quiz: CodingProblem;
 }
 
-// ---------- Types for executeCode response ----------
+// ---------- Types for /execute response ----------
 
 interface ExecutionTestResult {
   name: string;
@@ -73,6 +74,7 @@ interface ExecuteCodeApiResponse {
 export default function CodingPractice({
   userInput,
   language,
+  difficulty,
   onBack,
 }: CodingPracticeProps) {
   const [problem, setProblem] = useState<CodingProblem | null>(null);
@@ -86,10 +88,14 @@ export default function CodingPractice({
   const [isRunning, setIsRunning] = useState(false);
   const [loadingProblem, setLoadingProblem] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lastSubmitAllPassed, setLastSubmitAllPassed] = useState(false);
 
-  // 🔹 Fetch coding problem from backend
-  useEffect(() => {
-    const fetchProblem = async () => {
+  // 🔹 Ref for left scrollable panel (question + test results + next button)
+  const leftPanelRef = useRef<HTMLDivElement | null>(null);
+
+  // 🔹 Common function to fetch a problem (initial + next)
+  const fetchProblem = useCallback(
+    async (previousTitle?: string) => {
       if (!userInput.trim()) return;
 
       setLoadingProblem(true);
@@ -99,11 +105,17 @@ export default function CodingPractice({
       setTestResults([]);
       setShowHints(false);
       setVisibleHints(0);
+      setLastSubmitAllPassed(false);
+
+      // For next question, tell AI not to repeat the previous one
+      const topicPayload = previousTitle
+        ? `Topic: ${userInput}. Previously solved problem title: "${previousTitle}". Generate a new, different coding problem on the same topic.`
+        : userInput;
 
       const res = await apiCall<GenerateQuizResponse>('generateQuiz', {
-        topic: userInput,
-        difficulty: 'medium',
-        mode: 'Coding', // matches backend
+        topic: topicPayload,
+        difficulty: difficulty,
+        mode: 'Coding',
         language,
       });
 
@@ -125,24 +137,30 @@ export default function CodingPractice({
       }
 
       setLoadingProblem(false);
-    };
+    },
+    [userInput, language, difficulty]
+  );
 
+  // 🔹 Initial load
+  useEffect(() => {
     fetchProblem();
-  }, [userInput, language]);
+  }, [fetchProblem]);
 
-  // 🔹 Persist code to localStorage
+  // 🔹 Save code to localStorage
   useEffect(() => {
     if (!problem) return;
     const storageKey = `code_${problem.title}_${language}`;
     localStorage.setItem(storageKey, code);
   }, [code, language, problem]);
 
-  // 🔹 Common executor that calls /execute
+  // 🔹 Generic executor calling /execute
   const execute = async (mode: 'run' | 'submit') => {
     if (!problem) return;
 
     setIsRunning(true);
-    setOutput([mode === 'run' ? 'Running code...' : 'Running test cases...']);
+    setOutput([mode === 'run' ? 'Running code...' : 'Running all test cases...']);
+    setLastSubmitAllPassed(false);
+
     if (mode === 'submit') {
       setTestResults([]);
     }
@@ -161,33 +179,62 @@ export default function CodingPractice({
     }
 
     const result = res.data.result;
-    const lines: string[] = [];
+    const consoleLines: string[] = [];
 
     if (result.console && result.console.length > 0) {
-      lines.push(...result.console);
+      consoleLines.push(...result.console);
     }
 
     if (result.status === 'error' && result.errorMessage) {
-      lines.push('');
-      lines.push('Error:');
-      lines.push(result.errorMessage);
+      consoleLines.push('');
+      consoleLines.push('Error:');
+      consoleLines.push(result.errorMessage);
     }
 
-    setOutput(lines.length > 0 ? lines : ['(no output)']);
+    if (mode === 'submit' && result.tests && result.tests.length > 0) {
+      consoleLines.push('');
+      consoleLines.push('Test case results:');
 
-    if (mode === 'submit' && result.tests) {
-      const mapped = result.tests.map((t) => ({
-        passed: t.passed,
-        message: `${t.name}: input=${t.input}, expected=${t.expected}, actual=${t.actual} — ${t.message}`,
-      }));
+      const mapped = result.tests.map((t, index) => {
+        const prefix = t.passed ? '✓' : '✗';
+        const baseLine = `${prefix} ${t.name || `Test ${index + 1}`}`;
+        const detailLine = `  input=${t.input}, expected=${t.expected}, actual=${t.actual}`;
+        const msgLine = t.message ? `  ${t.message}` : '';
+        consoleLines.push(baseLine);
+        consoleLines.push(detailLine);
+        if (msgLine) consoleLines.push(msgLine);
+
+        return {
+          passed: t.passed,
+          message: `${t.name || `Test ${index + 1}`}: input=${t.input}, expected=${t.expected}, actual=${t.actual} — ${t.message}`,
+        };
+      });
+
+      const passedCount = mapped.filter((m) => m.passed).length;
+      consoleLines.push('');
+      consoleLines.push(
+        passedCount === result.tests.length
+          ? `All tests passed (${passedCount}/${result.tests.length}) 🎉`
+          : `Passed ${passedCount}/${result.tests.length} tests. Keep trying!`
+      );
+
       setTestResults(mapped);
+      setLastSubmitAllPassed(
+        passedCount === result.tests.length && result.tests.length > 0
+      );
     }
 
+    setOutput(consoleLines.length ? consoleLines : ['(no output)']);
     setIsRunning(false);
   };
 
   const handleRun = () => execute('run');
   const handleSubmit = () => execute('submit');
+
+  const handleNextQuestion = () => {
+    if (!problem) return;
+    fetchProblem(problem.title);
+  };
 
   const showNextHint = () => {
     if (!problem) return;
@@ -196,7 +243,7 @@ export default function CodingPractice({
     }
   };
 
-  // Keyboard shortcuts
+  // Keyboard shortcuts: Ctrl+Enter (run), Ctrl+Shift+Enter (submit)
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
       if (e.ctrlKey && e.key === 'Enter') {
@@ -215,6 +262,16 @@ export default function CodingPractice({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleKeyDown]);
+
+  // 🔹 Auto-scroll left panel to bottom whenever testResults or "Next Question" state changes
+  useEffect(() => {
+    if (leftPanelRef.current) {
+      leftPanelRef.current.scrollTo({
+        top: leftPanelRef.current.scrollHeight,
+        behavior: 'smooth',
+      });
+    }
+  }, [testResults, lastSubmitAllPassed]);
 
   const difficultyBadgeClass = (() => {
     const level = problem?.difficulty?.toLowerCase();
@@ -267,8 +324,11 @@ export default function CodingPractice({
 
       {/* Main layout */}
       <div className="flex-1 flex overflow-hidden">
-        {/* LEFT: Problem */}
-        <div className="w-1/2 border-r border-gray-200 dark:border-gray-700 overflow-y-auto bg-white dark:bg-gray-800">
+        {/* LEFT: Problem section */}
+        <div
+          ref={leftPanelRef}
+          className="w-1/2 border-r border-gray-200 dark:border-gray-700 overflow-y-auto bg-white dark:bg-gray-800"
+        >
           <div className="p-6">
             {loadingProblem && (
               <p className="text-gray-500 dark:text-gray-400">Loading problem...</p>
@@ -412,6 +472,19 @@ export default function CodingPractice({
                     </div>
                   </div>
                 )}
+
+                {/* 🔥 Next Question button, only when all tests passed */}
+                {lastSubmitAllPassed && !loadingProblem && (
+                  <div className="mt-6 flex justify-end">
+                    <button
+                      onClick={handleNextQuestion}
+                      className="px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold transition-colors"
+                    >
+                      Next Question →
+                    </button>
+                  </div>
+                )}
+
               </>
             )}
           </div>
@@ -434,7 +507,7 @@ export default function CodingPractice({
               <div className="font-mono text-sm text-gray-300 space-y-1">
                 {output.length === 0 ? (
                   <p className="text-gray-500">
-                    Run your code to see output here...
+                    Run or submit your code to see output here...
                   </p>
                 ) : (
                   output.map((line, idx) => (
