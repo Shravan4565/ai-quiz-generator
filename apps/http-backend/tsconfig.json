@@ -2,7 +2,12 @@
         "extends": "@repo/typescript-config/base.json",
         "compilerOptions": {
                 "rootDir": "./src",
-                "outDir": "./dist"
+                "outDir": "./dist",
+                "baseUrl": "./src",
+                "skipLibCheck": true,
+                "paths": {
+                        "types": ["types.d.ts"]
+                }
         },
         "include": [
                 "src"
